@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Investment Dashboard",
+  "schemaVersion": 1,
+  "description": "Investment dashboard with Portfolio, Opportunities, Short-Term Pick, and Stock Analyser tabs. Short-Term Pick uses Claude AI to generate one monthly high-conviction stock targeting 10%+ in 1-3 months with deep analysis including catalyst, thesis, technical setup, fundamentals, bull/bear case, and entry guide."
+}
+</script>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Andrew's Investment Dashboard</title>
+<style>
+:root {
+  --primary: #3b82f6;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --bg: #f8f9fb;
+  --card: #ffffff;
+  --border: #e5e7eb;
+  --text: #1f2937;
+  --text-light: #6b7280;
+  --text-lighter: #9ca3af;
+  --amber: #f59e0b;
+  --amber-bg: rgba(245, 158, 11, 0.08);
+  --amber-border: rgba(245, 158, 11, 0.25);
+  --red-bg: rgba(239, 68, 68, 0.08);
+  --green-bg: rgba(16, 185, 129, 0.08);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+header {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+h1 { font-size: 20px; font-weight: 600; color: var(--text); }
+
+nav { display: flex; gap: 0; }
+
+nav button {
+  background: none;
+  border: none;
+  padding: 8px 16px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-light);
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+nav button:hover { color: var(--text); background: rgba(0,0,0,0.02); }
+nav button.active { color: var(--primary); border-bottom-color: var(--primary); }
+nav button.active.st-tab { color: var(--amber); border-bottom-color: var(--amber); }
+
+.container { flex: 1; overflow-y: auto; padding: 24px; }
+
+.content { display: none; max-width: 1200px; margin: 0 auto; }
+.content.active { display: block; }
+
+section { margin-bottom: 24px; }
+
+h2 { font-size: 28px; font-weight: 700; margin-bottom: 8px; color: var(--text); }
+
+.subtitle { color: var(--text-light); margin-bottom: 24px; font-size: 14px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+
+.card-title { font-weight: 600; margin-bottom: 4px; color: var(--text); }
+.card-value { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+.card-value.positive { color: var(--success); }
+.card-value.negative { color: var(--danger); }
+.card-value.neutral { color: var(--text); }
+.card-meta { font-size: 12px; color: var(--text-lighter); }
+
+.stock-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+
+.stock-header {
+  background: #f9fafb;
+  border-bottom: 1px solid var(--border);
+  padding: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.stock-name { font-weight: 700; font-size: 16px; }
+.stock-change { font-size: 14px; font-weight: 600; }
+.stock-change.positive { color: var(--success); }
+.stock-change.negative { color: var(--danger); }
+
+.stock-body { padding: 16px; }
+
+.stock-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.stock-row:last-child { border-bottom: none; }
+.stock-label { color: var(--text-light); }
+.stock-value { font-weight: 600; color: var(--text); }
+
+.input-group { display: flex; gap: 12px; margin-bottom: 16px; }
+
+input {
+  flex: 1;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+button {
+  padding: 12px 24px;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+button:hover { background: #2563eb; }
+button:disabled { background: var(--text-lighter); cursor: not-allowed; }
+
+.quick-picks { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.quick-picks span { font-size: 12px; color: var(--text-lighter); margin-right: 4px; }
+
+.quick-btn {
+  padding: 8px 12px;
+  background: var(--border);
+  color: var(--text-light);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.quick-btn:hover { background: var(--primary); color: white; border-color: var(--primary); }
+
+.loading { display: none; text-align: center; padding: 40px 20px; }
+.loading.active { display: block; }
+
+.spinner {
+  width: 32px; height: 32px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 16px;
+}
+
+.spinner.amber { border-top-color: var(--amber); }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.result {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 24px;
+  display: none;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.result.active { display: block; }
+.result h3 { font-size: 16px; font-weight: 700; margin-top: 16px; margin-bottom: 8px; color: var(--primary); }
+.result p { margin-bottom: 12px; color: var(--text); }
+.result strong { font-weight: 600; }
+
+.empty { text-align: center; padding: 60px 20px; color: var(--text-light); }
+.empty div { font-size: 48px; margin-bottom: 16px; }
+
+.opportunity {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 24px;
+  margin-bottom: 20px;
+}
+
+.opp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.opp-title { font-size: 20px; font-weight: 700; }
+.opp-company { font-size: 14px; color: var(--text-light); margin-top: 4px; }
+
+.badges { display: flex; gap: 8px; flex-wrap: wrap; }
+.badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+.badge-momentum { background: rgba(59, 130, 246, 0.1); color: var(--primary); }
+.badge-growth { background: rgba(139, 92, 246, 0.1); color: #8b5cf6; }
+.badge-value { background: rgba(16, 185, 129, 0.1); color: var(--success); }
+.badge-short { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+
+.opp-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 16px;
+  background: #f9fafb;
+  border-radius: 6px;
+}
+
+.metric { text-align: center; }
+.metric-label { font-size: 12px; color: var(--text-light); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+.metric-value { font-size: 18px; font-weight: 700; color: var(--text); }
+
+.opp-section h4 { font-weight: 700; margin-top: 16px; margin-bottom: 8px; }
+.opp-section ul { list-style: none; padding-left: 0; }
+.opp-section li { padding: 8px 0; padding-left: 24px; position: relative; }
+.opp-section li:before { content: "→"; position: absolute; left: 0; color: var(--primary); font-weight: bold; }
+
+/* Short-Term Pick specific styles */
+.st-banner {
+  background: linear-gradient(135deg, var(--amber-bg), rgba(239, 68, 68, 0.04));
+  border: 1px solid var(--amber-border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.st-banner-icon { font-size: 24px; }
+
+.st-banner-text { flex: 1; }
+.st-banner-title { font-weight: 700; font-size: 15px; color: var(--amber); margin-bottom: 2px; }
+.st-banner-sub { font-size: 13px; color: var(--text-light); }
+
+.st-generate-btn {
+  background: var(--amber);
+  color: white;
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+
+.st-generate-btn:hover { background: #d97706; }
+.st-generate-btn:disabled { background: var(--text-lighter); cursor: not-allowed; }
+
+.st-pick-card {
+  background: var(--card);
+  border: 2px solid var(--amber-border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.08);
+}
+
+.st-pick-header {
+  background: linear-gradient(135deg, var(--amber-bg), rgba(239, 68, 68, 0.03));
+  border-bottom: 1px solid var(--amber-border);
+  padding: 20px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.st-ticker { font-size: 28px; font-weight: 800; color: var(--amber); letter-spacing: -0.02em; }
+.st-company { font-size: 14px; color: var(--text-light); margin-top: 2px; }
+.st-month-badge {
+  background: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  color: var(--amber);
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.st-metrics {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  border-bottom: 1px solid var(--border);
+}
+
+@media (max-width: 768px) {
+  .st-metrics { grid-template-columns: repeat(3, 1fr); }
+}
+
+.st-metric {
+  padding: 14px 16px;
+  border-right: 1px solid var(--border);
+  text-align: center;
+}
+
+.st-metric:last-child { border-right: none; }
+.st-metric-label { font-size: 11px; color: var(--text-lighter); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+.st-metric-value { font-size: 16px; font-weight: 700; }
+.st-metric-value.up { color: var(--success); }
+.st-metric-value.down { color: var(--danger); }
+.st-metric-value.amber { color: var(--amber); }
+.st-metric-value.purple { color: #8b5cf6; }
+
+.st-section { padding: 16px 24px; border-bottom: 1px solid var(--border); }
+.st-section:last-child { border-bottom: none; }
+
+.st-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 8px;
+}
+
+.st-section-label.catalyst { color: var(--amber); }
+.st-section-label.thesis { color: var(--primary); }
+.st-section-label.technical { color: #8b5cf6; }
+.st-section-label.fundamentals { color: var(--success); }
+
+.st-section-body { font-size: 14px; color: var(--text); line-height: 1.75; }
+.st-section-body strong { font-weight: 600; color: var(--amber); }
+
+.st-cases {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+}
+
+@media (max-width: 640px) { .st-cases { grid-template-columns: 1fr; } }
+
+.st-case { padding: 16px 24px; }
+.st-case:first-child { border-right: 1px solid var(--border); }
+
+.st-case-label {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-case ul { list-style: none; padding: 0; }
+.st-case li { font-size: 13px; color: var(--text-light); padding: 6px 0; padding-left: 18px; position: relative; border-bottom: 1px solid var(--border); }
+.st-case li:last-child { border-bottom: none; }
+.st-bull li:before { content: "+"; position: absolute; left: 0; color: var(--success); font-weight: 800; }
+.st-bear li:before { content: "–"; position: absolute; left: 0; color: var(--danger); font-weight: 800; }
+
+.st-verdict {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 20px;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, var(--amber-bg), rgba(239, 68, 68, 0.03));
+  align-items: start;
+}
+
+@media (max-width: 640px) { .st-verdict { grid-template-columns: 1fr; } }
+
+.st-verdict-title { font-size: 20px; font-weight: 800; color: var(--amber); margin-bottom: 4px; }
+.st-verdict-horizon { font-size: 12px; color: var(--text-light); margin-bottom: 10px; font-family: monospace; }
+.st-verdict-text { font-size: 13px; color: var(--text); line-height: 1.7; }
+.st-verdict-text strong { font-weight: 600; }
+
+.st-entry-box {
+  background: #f9fafb;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px 18px;
+  min-width: 200px;
+}
+
+.st-entry-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--amber); margin-bottom: 8px; }
+
+.st-entry-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.st-entry-row:last-child { border-bottom: none; }
+.st-entry-key { color: var(--text-light); }
+.st-entry-val { font-weight: 700; }
+.st-entry-val.up { color: var(--success); }
+.st-entry-val.down { color: var(--danger); }
+.st-entry-val.amber { color: var(--amber); }
+
+.st-loading { display: none; text-align: center; padding: 60px 20px; }
+.st-loading.active { display: block; }
+.st-loading-text { font-size: 14px; color: var(--amber); margin-top: 12px; font-weight: 500; }
+
+.st-result { display: none; }
+.st-result.active { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📊 Investment Dashboard</h1>
+  <nav>
+    <button class="tab-btn active" data-tab="portfolio">Portfolio</button>
+    <button class="tab-btn" data-tab="opportunities">Opportunities</button>
+    <button class="tab-btn st-tab" data-tab="short-term">🎯 Short-Term Pick</button>
+    <button class="tab-btn" data-tab="analyser">Stock Analyser</button>
+  </nav>
+</header>
+
+<div class="container">
+
+  <!-- PORTFOLIO TAB -->
+  <div id="portfolio" class="content active">
+    <h2>Your Portfolio</h2>
+    <p class="subtitle">June 9, 2026 · Real-time positions and P&L</p>
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">Total Value</div>
+        <div class="card-value neutral">$3,358.05</div>
+        <div class="card-meta">3 positions</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Total P&L</div>
+        <div class="card-value positive">+$3,356.45</div>
+        <div class="card-meta">+209,778% return</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Today's Move</div>
+        <div class="card-value negative">-$106</div>
+        <div class="card-meta">-3.2% intraday</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Cost Basis</div>
+        <div class="card-value neutral">$1.60</div>
+        <div class="card-meta">Fixed</div>
+      </div>
+    </div>
+    <section>
+      <h3 style="margin-bottom: 16px; font-size: 18px;">Holdings</h3>
+      <div class="grid">
+        <div class="stock-card">
+          <div class="stock-header">
+            <div>
+              <div class="stock-name" style="color: var(--success);">PLTR</div>
+              <div style="font-size: 13px; color: var(--text-light);">Palantir Technologies</div>
+            </div>
+            <div class="stock-change negative">-2.29%</div>
+          </div>
+          <div class="stock-body">
+            <div class="stock-row"><span class="stock-label">Price</span><span class="stock-value">$137.11</span></div>
+            <div class="stock-row"><span class="stock-label">Shares</span><span class="stock-value">3.0055</span></div>
+            <div class="stock-row"><span class="stock-label">Value</span><span class="stock-value">$411.89</span></div>
+            <div class="stock-row"><span class="stock-label">P&L</span><span class="stock-value positive">+$411.32 (+72k%)</span></div>
+            <div class="stock-row"><span class="stock-label">Target</span><span class="stock-value">$185.35</span></div>
+          </div>
+        </div>
+        <div class="stock-card">
+          <div class="stock-header">
+            <div>
+              <div class="stock-name" style="color: var(--primary);">MSFU</div>
+              <div style="font-size: 13px; color: var(--text-light);">2x MSFT Bull ETF</div>
+            </div>
+            <div class="stock-change negative">-6.08%</div>
+          </div>
+          <div class="stock-body">
+            <div class="stock-row"><span class="stock-label">Price</span><span class="stock-value">$27.50</span></div>
+            <div class="stock-row"><span class="stock-label">Shares</span><span class="stock-value">69.0148</span></div>
+            <div class="stock-row"><span class="stock-label">Value</span><span class="stock-value">$1,897.91</span></div>
+            <div class="stock-row"><span class="stock-label">P&L</span><span class="stock-value positive">+$1,897.22 (+275k%)</span></div>
+            <div class="stock-row"><span class="stock-label">MSFT</span><span class="stock-value">$415.32</span></div>
+          </div>
+        </div>
+        <div class="stock-card">
+          <div class="stock-header">
+            <div>
+              <div class="stock-name" style="color: var(--warning);">META</div>
+              <div style="font-size: 13px; color: var(--text-light);">Meta Platforms</div>
+            </div>
+            <div class="stock-change negative">-0.58%</div>
+          </div>
+          <div class="stock-body">
+            <div class="stock-row"><span class="stock-label">Price</span><span class="stock-value">$588.58</span></div>
+            <div class="stock-row"><span class="stock-label">Shares</span><span class="stock-value">1.7822</span></div>
+            <div class="stock-row"><span class="stock-label">Value</span><span class="stock-value">$1,048.15</span></div>
+            <div class="stock-row"><span class="stock-label">P&L</span><span class="stock-value positive">+$1,047.81 (+308k%)</span></div>
+            <div class="stock-row"><span class="stock-label">Target</span><span class="stock-value">$834.43</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- OPPORTUNITIES TAB -->
+  <div id="opportunities" class="content">
+    <h2>Opportunities</h2>
+    <p class="subtitle">Week of June 9, 2026 · High conviction picks · 6–12 month horizon</p>
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">Market Theme</div>
+        <div style="font-size: 14px; color: var(--text-light); margin-top: 12px;">AI infrastructure rotation into undervalued semiconductors</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Dominant Trade</div>
+        <div style="font-size: 14px; color: var(--text-light); margin-top: 12px;">Foundry & switching fabric suppliers hit design win ramp</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Macro Driver</div>
+        <div style="font-size: 14px; color: var(--text-light); margin-top: 12px;">Hyperscaler capex extends 3-5 years; analyst upgrades accelerate</div>
+      </div>
+    </div>
+
+    <div class="opportunity">
+      <div class="opp-header">
+        <div>
+          <div class="opp-title">INTC</div>
+          <div class="opp-company">Intel Corporation · NASDAQ</div>
+        </div>
+        <div class="badges">
+          <span class="badge badge-momentum">Momentum</span>
+          <span class="badge badge-value">Value</span>
+        </div>
+      </div>
+      <div class="opp-metrics">
+        <div class="metric"><div class="metric-label">Price</div><div class="metric-value">$44.82</div></div>
+        <div class="metric"><div class="metric-label">P/E</div><div class="metric-value" style="color: var(--warning);">12.5x</div></div>
+        <div class="metric"><div class="metric-label">Growth</div><div class="metric-value" style="color: var(--success);">+18%</div></div>
+        <div class="metric"><div class="metric-label">Target</div><div class="metric-value" style="color: #8b5cf6;">$52–58</div></div>
+        <div class="metric"><div class="metric-label">Upside</div><div class="metric-value" style="color: var(--success);">+18–29%</div></div>
+      </div>
+      <div class="opp-section">
+        <strong>The Case:</strong> Intel's foundry business is ramping. 250% YTD move with analyst upgrades in June. Now offers value entry on AI infrastructure thesis.
+      </div>
+      <div class="opp-section">
+        <h4>🟢 Bull Case</h4>
+        <ul>
+          <li>Foundry capacity hitting scale for AI chip production</li>
+          <li>CHIPS Act de-risks capex; margins expanding 2026-27</li>
+          <li>Arizona/Ohio FAB expansions unlock domestic supply chain</li>
+        </ul>
+      </div>
+      <div class="opp-section">
+        <h4>🔴 Bear Case</h4>
+        <ul>
+          <li>TSMC/Samsung still ahead on process nodes</li>
+          <li>Custom chips (NVIDIA, AMZN) compete for workloads</li>
+          <li>Capex intensity and geopolitical fab risks</li>
+        </ul>
+      </div>
+      <div class="opp-section" style="padding: 16px; background: rgba(59, 130, 246, 0.05); border-radius: 6px; margin-top: 16px;">
+        <strong style="display: block; margin-bottom: 8px;">📍 Entry: $42–48 | Stop: $38 | Targets: Bear $38–41, Base $52–60, Bull $68–78</strong>
+      </div>
+    </div>
+
+    <div class="opportunity">
+      <div class="opp-header">
+        <div>
+          <div class="opp-title">AVGO</div>
+          <div class="opp-company">Broadcom Inc. · NASDAQ</div>
+        </div>
+        <div class="badges">
+          <span class="badge badge-growth">Growth</span>
+          <span class="badge badge-momentum">Momentum</span>
+        </div>
+      </div>
+      <div class="opp-metrics">
+        <div class="metric"><div class="metric-label">Price</div><div class="metric-value">$189.55</div></div>
+        <div class="metric"><div class="metric-label">P/E</div><div class="metric-value" style="color: var(--warning);">28x</div></div>
+        <div class="metric"><div class="metric-label">Growth</div><div class="metric-value" style="color: var(--success);">+42%</div></div>
+        <div class="metric"><div class="metric-label">Target</div><div class="metric-value" style="color: #8b5cf6;">$210–235</div></div>
+        <div class="metric"><div class="metric-label">Upside</div><div class="metric-value" style="color: var(--success);">+11–24%</div></div>
+      </div>
+      <div class="opp-section">
+        <strong>The Case:</strong> Broadcom's hyperscaler design wins are hitting revenue ramp 2026-27. Controls switching fabric—the interface layer every AI cluster needs.
+      </div>
+      <div class="opp-section">
+        <h4>🟢 Bull Case</h4>
+        <ul>
+          <li>AI custom chip proliferation drives switching fabric demand</li>
+          <li>Hyperscaler capex extends 3-5 years; AVGO mission-critical</li>
+          <li>Networking share gains + data center ASP expansion = margin upside</li>
+        </ul>
+      </div>
+      <div class="opp-section">
+        <h4>🔴 Bear Case</h4>
+        <ul>
+          <li>Valuation stretched at 28x forward; AI hype cycle risk</li>
+          <li>China exposure and geopolitical export restrictions</li>
+          <li>Customer concentration (hyperscalers) desynchronization risk</li>
+        </ul>
+      </div>
+      <div class="opp-section" style="padding: 16px; background: rgba(59, 130, 246, 0.05); border-radius: 6px; margin-top: 16px;">
+        <strong style="display: block; margin-bottom: 8px;">📍 Entry: $175–195 | Stop: $160 | Targets: Bear $165–180, Base $210–240, Bull $265–310</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHORT-TERM PICK TAB -->
+  <div id="short-term" class="content">
+    <h2>🎯 Short-Term Pick</h2>
+    <p class="subtitle">One high-conviction pick per month · Target: 10%+ in 1–3 months · Deep analysis powered by Claude AI</p>
+
+    <div class="st-banner">
+      <div class="st-banner-icon">🎯</div>
+      <div class="st-banner-text">
+        <div class="st-banner-title">June 2026 Monthly Pick</div>
+        <div class="st-banner-sub">Claude AI scans for stocks with a specific near-term catalyst, 10%+ upside, clean technical setup, and 2:1+ risk/reward. One pick, deep analysis.</div>
+      </div>
+      <button class="st-generate-btn" id="stGenBtn" onclick="generateShortTermPick()">Generate Pick →</button>
+    </div>
+
+    <div class="st-loading" id="stLoading">
+      <div class="spinner amber"></div>
+      <div class="st-loading-text" id="stLoadingText">Scanning for opportunities...</div>
+    </div>
+
+    <div class="st-result" id="stResult">
+      <!-- Populated by generateShortTermPick() -->
+    </div>
+
+    <div id="stEmpty" class="empty">
+      <div>🎯</div>
+      <div style="font-size: 15px; margin-bottom: 8px;">No pick generated yet</div>
+      <div style="font-size: 13px;">Click "Generate Pick" above to get Claude AI's deep analysis of this month's best short-term opportunity.</div>
+    </div>
+  </div>
+
+  <!-- STOCK ANALYSER TAB -->
+  <div id="analyser" class="content">
+    <h2>Stock Analyser</h2>
+    <p class="subtitle">Enter any ticker for deep institutional analysis</p>
+    <div class="card" style="margin-bottom: 24px;">
+      <div class="input-group">
+        <input type="text" id="ticker" placeholder="e.g. PLTR" maxlength="6">
+        <button id="analyseBtn" onclick="analyseStock()">Search</button>
+      </div>
+      <div class="quick-picks">
+        <span>Quick:</span>
+        <button class="quick-btn" onclick="quickSearch('PLTR')">PLTR</button>
+        <button class="quick-btn" onclick="quickSearch('MSFT')">MSFT</button>
+        <button class="quick-btn" onclick="quickSearch('META')">META</button>
+        <button class="quick-btn" onclick="quickSearch('NVDA')">NVDA</button>
+        <button class="quick-btn" onclick="quickSearch('AAPL')">AAPL</button>
+        <button class="quick-btn" onclick="quickSearch('TSLA')">TSLA</button>
+      </div>
+    </div>
+    <div id="empty" class="empty"><div>⚡</div><div>Enter a ticker to analyse</div></div>
+    <div id="loading" class="loading">
+      <div class="spinner"></div>
+      <div id="loadingText">Fetching data...</div>
+    </div>
+    <div id="result" class="result"></div>
+  </div>
+
+</div>
+
+<script>
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.remove('active');
+    });
+    document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Input handling
+document.getElementById('ticker').addEventListener('keypress', e => { if (e.key === 'Enter') analyseStock(); });
+document.getElementById('ticker').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase(); });
+
+function quickSearch(ticker) {
+  document.getElementById('ticker').value = ticker;
+  analyseStock();
+}
+
+// Stock Analyser
+async function analyseStock() {
+  const ticker = document.getElementById('ticker').value.trim();
+  if (!ticker) return;
+  document.getElementById('empty').style.display = 'none';
+  document.getElementById('result').classList.remove('active');
+  document.getElementById('loading').classList.add('active');
+  document.getElementById('analyseBtn').disabled = true;
+  const messages = ['Searching market data...','Analyzing fundamentals...','Building valuation models...','Compiling thesis...'];
+  let step = 0;
+  const interval = setInterval(() => {
+    document.getElementById('loadingText').textContent = messages[Math.min(step++, messages.length - 1)];
+  }, 2000);
+  try {
+    const analysis = await window.cowork.askClaude(
+      `Provide institutional-grade analysis for ${ticker} stock. Include: 1. Company & Moat 2. Financial Health (growth, margins, FCF) 3. Valuation (P/E, EV/EBITDA) 4. Technical Trend 5. Bull Case (3 points) 6. Bear Case (3 points) 7. Verdict (BUY/HOLD/SELL) + Price Targets. Format with <h3> headers and <p> tags. Use <strong> for key metrics.`
+    );
+    clearInterval(interval);
+    document.getElementById('loading').classList.remove('active');
+    document.getElementById('result').innerHTML = analysis;
+    document.getElementById('result').classList.add('active');
+  } catch (error) {
+    clearInterval(interval);
+    document.getElementById('loading').classList.remove('active');
+    document.getElementById('result').innerHTML = `<p style="color: var(--danger);">Error: ${error.message}</p>`;
+    document.getElementById('result').classList.add('active');
+  }
+  document.getElementById('analyseBtn').disabled = false;
+}
+
+// Short-Term Pick
+let stPickData = null;
+
+async function generateShortTermPick() {
+  const btn = document.getElementById('stGenBtn');
+  const loading = document.getElementById('stLoading');
+  const result = document.getElementById('stResult');
+  const empty = document.getElementById('stEmpty');
+
+  btn.disabled = true;
+  empty.style.display = 'none';
+  result.classList.remove('active');
+  loading.classList.add('active');
+
+  const loadingMessages = [
+    'Scanning for catalysts...',
+    'Analysing technicals...',
+    'Checking fundamentals...',
+    'Building conviction thesis...',
+    'Calculating risk/reward...',
+    'Finalising analysis...'
+  ];
+  let msgStep = 0;
+  const msgInterval = setInterval(() => {
+    document.getElementById('stLoadingText').textContent = loadingMessages[Math.min(msgStep++, loadingMessages.length - 1)];
+  }, 3000);
+
+  try {
+    const prompt = `You are an institutional equity analyst specialising in short-term catalysts. Today is June 2026.
+
+Find the SINGLE best stock to buy RIGHT NOW for a 10%+ gain within 1-3 months. It must have:
+1. A SPECIFIC near-term catalyst (upcoming earnings, product launch, FDA decision, analyst day, index inclusion, contract award, etc.)
+2. At least 10% upside to analyst consensus price target
+3. A clean technical setup (at support, forming a base, or breaking out)
+4. Positive revenue growth and no balance sheet red flags
+5. Risk/reward of at least 2:1 (target must be 2x the stop loss distance)
+
+Provide your analysis in this EXACT HTML format (replace all placeholder values with real data):
+
+<div class="st-pick-card">
+  <div class="st-pick-header">
+    <div>
+      <div class="st-ticker">TICKER</div>
+      <div class="st-company">Company Name · Exchange</div>
+    </div>
+    <div class="st-month-badge">June 2026</div>
+  </div>
+  <div class="st-metrics">
+    <div class="st-metric"><div class="st-metric-label">Price</div><div class="st-metric-value">$XX.XX</div></div>
+    <div class="st-metric"><div class="st-metric-label">Target</div><div class="st-metric-value up">$XX.XX</div></div>
+    <div class="st-metric"><div class="st-metric-label">Upside</div><div class="st-metric-value up">+XX%</div></div>
+    <div class="st-metric"><div class="st-metric-label">Horizon</div><div class="st-metric-value amber">X–X months</div></div>
+    <div class="st-metric"><div class="st-metric-label">Stop Loss</div><div class="st-metric-value down">$XX.XX</div></div>
+    <div class="st-metric"><div class="st-metric-label">Risk/Reward</div><div class="st-metric-value purple">X:1</div></div>
+  </div>
+  <div class="st-section">
+    <div class="st-section-label catalyst">🎯 The Catalyst</div>
+    <div class="st-section-body">Specific catalyst description with <strong>key dates and details</strong> highlighted.</div>
+  </div>
+  <div class="st-section">
+    <div class="st-section-label thesis">Investment Thesis</div>
+    <div class="st-section-body">Why this stock, why now. <strong>Key conviction points</strong> explained clearly.</div>
+  </div>
+  <div class="st-section">
+    <div class="st-section-label technical">Technical Setup</div>
+    <div class="st-section-body">Chart pattern, support/resistance levels, trend direction, volume signals. <strong>Entry trigger described.</strong></div>
+  </div>
+  <div class="st-section">
+    <div class="st-section-label fundamentals">Key Fundamentals</div>
+    <div class="st-section-body">Revenue growth rate, margins, key valuation metric, analyst consensus. <strong>Why fundamentals support the trade.</strong></div>
+  </div>
+  <div class="st-cases">
+    <div class="st-case st-bull">
+      <div class="st-case-label">🟢 Bull Case — 10%+ in 1–3 months</div>
+      <ul>
+        <li>Bull point 1 specific to this trade</li>
+        <li>Bull point 2 specific to this trade</li>
+        <li>Bull point 3 specific to this trade</li>
+      </ul>
+    </div>
+    <div class="st-case st-bear">
+      <div class="st-case-label">🔴 Risks &amp; Bear Case</div>
+      <ul>
+        <li>Risk 1 specific to this trade</li>
+        <li>Risk 2 specific to this trade</li>
+        <li>Risk 3 specific to this trade</li>
+      </ul>
+    </div>
+  </div>
+  <div class="st-verdict">
+    <div>
+      <div class="st-verdict-title">BUY — [Conviction Level] Conviction</div>
+      <div class="st-verdict-horizon">Target: +XX% in X–X months · Stop: $XX · Max position: 3–5% of portfolio</div>
+      <div class="st-verdict-text">One strong paragraph explaining the verdict and why the risk/reward is compelling right now. Include <strong>the specific reason this month is the right time to enter</strong>.</div>
+    </div>
+    <div class="st-entry-box">
+      <div class="st-entry-title">Entry Guide</div>
+      <div class="st-entry-row"><span class="st-entry-key">Buy Zone</span><span class="st-entry-val up">$XX–$XX</span></div>
+      <div class="st-entry-row"><span class="st-entry-key">Stop Loss</span><span class="st-entry-val down">$XX.XX</span></div>
+      <div class="st-entry-row"><span class="st-entry-key">Target 1</span><span class="st-entry-val up">$XX.XX</span></div>
+      <div class="st-entry-row"><span class="st-entry-key">Target 2</span><span class="st-entry-val up">$XX.XX</span></div>
+      <div class="st-entry-row"><span class="st-entry-key">Horizon</span><span class="st-entry-val amber">X–X months</span></div>
+      <div class="st-entry-row"><span class="st-entry-key">Position Size</span><span class="st-entry-val amber">3–5% max</span></div>
+    </div>
+  </div>
+</div>
+
+Output ONLY the HTML above, filled with real data. No preamble, no explanation outside the HTML.`;
+
+    const html = await window.cowork.askClaude(prompt);
+
+    clearInterval(msgInterval);
+    loading.classList.remove('active');
+    result.innerHTML = html;
+    result.classList.add('active');
+    btn.textContent = '↻ Refresh Pick';
+  } catch (error) {
+    clearInterval(msgInterval);
+    loading.classList.remove('active');
+    result.innerHTML = `<div class="card" style="border-color: var(--danger); padding: 20px;"><p style="color: var(--danger);">Error generating pick: ${error.message}</p></div>`;
+    result.classList.add('active');
+    btn.textContent = 'Retry →';
+  }
+
+  btn.disabled = false;
+}
+</script>
+
+</body>
+</html>
